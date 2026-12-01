@@ -378,12 +378,12 @@ stationsRouter.put('/:id', requirePermission('editStations'), (req, res) => {
   res.json(withDerived(getStation(req.params.id), computePerfMap()[req.params.id]))
 })
 
-// Master records are protected: only non-master stations can be deleted (admin/DTM).
+// Any station can be removed (admin/DTM). Its requests, service log and document
+// records go with it; the daily snapshot is the safety net.
 stationsRouter.delete('/:id', requirePermission('deleteStations'), (req, res) => {
   const s = getStation(req.params.id)
   if (!s) return res.status(404).json({ error: 'Station not found' })
   if (otherRegion(req, res, s)) return
-  if (s.is_master) return res.status(403).json({ error: 'Master records cannot be deleted; set status to "paused" instead.' })
   db.prepare('DELETE FROM stations WHERE id = ?').run(req.params.id)
   logFromReq(req, { action: 'station.delete', entityType: 'station', entityId: req.params.id, summary: `Deleted station ${s.company}` })
   res.json({ ok: true })
@@ -391,8 +391,7 @@ stationsRouter.delete('/:id', requirePermission('deleteStations'), (req, res) =>
 
 // Merge several station records for ONE entity into a target: each source's location
 // becomes an additional service area on the target; contacts, service-log entries and
-// documents move over; sources are then deleted. Masters can never be sources (they
-// are never deleted) — make the master the target instead.
+// documents move over; sources are then deleted.
 stationsRouter.post('/:id/merge', requirePermission('deleteStations'), (req, res) => {
   const target = getStation(req.params.id)
   if (!target) return res.status(404).json({ error: 'Target station not found' })
@@ -404,10 +403,6 @@ stationsRouter.post('/:id/merge', requirePermission('deleteStations'), (req, res
   if (missing.length) return res.status(404).json({ error: `Station not found: ${missing.join(', ')}` })
   const foreign = sources.filter((s) => (s.country || 'US') !== (target.country || 'US'))
   if (foreign.length) return res.status(400).json({ error: 'Stations can only be merged within the same region (US / Canada).' })
-  const masters = sources.filter((s) => s.is_master)
-  if (masters.length) {
-    return res.status(400).json({ error: `Master records cannot be merged away (${masters.map((m) => m.company).join(', ')}). Use the master as the target instead.` })
-  }
 
   const t = rowToStation(target)
   const areas = [...t.serviceAreas]
@@ -440,7 +435,7 @@ stationsRouter.post('/:id/merge', requirePermission('deleteStations'), (req, res
     const moveEvents = db.prepare('UPDATE service_events SET station_id = ? WHERE station_id = ?')
     const moveRequests = db.prepare('UPDATE dispatch_requests SET station_id = ? WHERE station_id = ?')
     const moveDocs = db.prepare('UPDATE station_documents SET station_id = ? WHERE station_id = ?')
-    const del = db.prepare('DELETE FROM stations WHERE id = ? AND is_master = 0')
+    const del = db.prepare('DELETE FROM stations WHERE id = ?')
     for (const id of sourceIds) {
       moveEvents.run(target.id, id)
       moveRequests.run(target.id, id)

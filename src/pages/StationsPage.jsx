@@ -72,7 +72,8 @@ export default function StationsPage() {
   }
 
   async function removeStation(s) {
-    if (!confirm(`Remove ${s.company}? This can't be undone.`)) return
+    const n = s.perf?.jobsCompleted || 0
+    if (!confirm(`Remove ${s.company} (${s.city}, ${s.state})?\n\nIts dispatch requests, ${n} logged ticket${n === 1 ? '' : 's'} and document records are removed too. The daily backup snapshot can restore it if needed.`)) return
     try {
       await api.deleteStation(s.id)
       await refresh()
@@ -151,7 +152,7 @@ export default function StationsPage() {
                     {can(role, 'logService') && <button className="ghost small" onClick={() => setLogging(s)}>Log</button>}{' '}
                     {can(role, 'editStations') && <button className="ghost small" onClick={() => setEditing(s)}>Edit</button>}{' '}
                     {can(role, 'deleteStations') && <button className="ghost small" onClick={() => setMerging(s)} title="Fold other records for this same company into this one">Merge</button>}{' '}
-                    {can(role, 'deleteStations') && !s.isMaster && <button className="ghost small" onClick={() => removeStation(s)}>Remove</button>}
+                    {can(role, 'deleteStations') && <button className="ghost small" onClick={() => removeStation(s)}>Remove</button>}
                   </td>
                 </tr>
               ))}
@@ -186,7 +187,7 @@ function MergeModal({ target, onClose }) {
   const [error, setError] = useState(null)
   // Pre-select records whose company name matches the target (typical duplicates).
   const [picked, setPicked] = useState(() => new Set(
-    stations.filter((s) => s.id !== target.id && !s.isMaster && normCo(s.company) === normCo(target.company)).map((s) => s.id),
+    stations.filter((s) => s.id !== target.id && normCo(s.company) === normCo(target.company)).map((s) => s.id),
   ))
   const candidates = stations
     .filter((s) => s.id !== target.id)
@@ -215,16 +216,14 @@ function MergeModal({ target, onClose }) {
         <p className="muted">
           Keeps <b>{target.company}</b> ({target.city}, {target.state}) as the one record. Each selected
           record's address becomes an <b>additional service area</b> with its own pin and radius; its
-          contacts, service-log entries and documents move over; then it is removed. Master records
-          can't be merged away — open the master and merge into it instead.
+          contacts, service-log entries and documents move over; then it is removed.
         </p>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search other stations by company…" />
         <div className="merge-list">
           {candidates.map((s) => (
-            <label key={s.id} className={'merge-row' + (picked.has(s.id) ? ' on' : '') + (s.isMaster ? ' disabled' : '')}>
-              <input type="checkbox" checked={picked.has(s.id)} disabled={s.isMaster} onChange={() => toggle(s.id)} />
+            <label key={s.id} className={'merge-row' + (picked.has(s.id) ? ' on' : '')}>
+              <input type="checkbox" checked={picked.has(s.id)} onChange={() => toggle(s.id)} />
               <span><b>{s.company}</b> <span className="muted">· {s.city}, {s.state} · {fmtRadius(s.serviceRadiusMi, target.country)}</span></span>
-              {s.isMaster && <span className="tag master-tag">master</span>}
             </label>
           ))}
           {candidates.length === 0 && <div className="muted">No other stations match.</div>}
@@ -676,9 +675,6 @@ function StationForm({ station, onClose }) {
     <div className="modal-backdrop">
       <div className="modal wide" onClick={(e) => e.stopPropagation()}>
         <h3>{isNew ? 'Add service station' : 'Edit ' + station.company}</h3>
-        {!isNew && station.isMaster && (
-          <p className="muted">Master record — editable but protected from deletion.</p>
-        )}
 
         <div className="label-row">Business & location</div>
         <div className="form-grid">
