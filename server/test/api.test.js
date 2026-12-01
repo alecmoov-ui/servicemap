@@ -1,5 +1,5 @@
 // Integration tests — the safety net. Exercise auth, role enforcement,
-// master-record protection, the service log (manual analytics) and derived
+// station removal, the service log (manual analytics) and derived
 // performance, CSV export, and user management. Run with `npm test`.
 // Each run uses a fresh temp database, so tests never touch real data.
 
@@ -84,9 +84,10 @@ test('role enforcement: dispatch cannot add stations, admin can', async () => {
   assert.equal(created.data.isMaster, false)
 })
 
-test('master records cannot be deleted; non-master can (admin/DTM only)', async () => {
+test('any station can be deleted by admin/DTM (original seed records included); view-only cannot', async () => {
   const adminToken = await tokenFor('admin@moovpool.com')
-  assert.equal((await api('/api/stations/st_01', { method: 'DELETE', token: adminToken })).status, 403) // master protected
+  assert.equal((await api('/api/stations/st_30', { method: 'DELETE', token: adminToken })).status, 200) // seed records are removable too
+  assert.ok(!(await api('/api/stations', { token: adminToken })).data.some((s) => s.id === 'st_30'))
   const created = await api('/api/stations', { method: 'POST', token: adminToken, body: { company: 'Temp Co', city: 'X', state: 'TX' } })
 
   // Dispatch cannot remove stations.
@@ -342,7 +343,7 @@ test('multi-location stations: serviceAreas round-trip, export column, import pa
   assert.equal(after.serviceAreas[1].radiusMi, 15)
 })
 
-test('merge: folds duplicate records into one station; masters cannot be merged away; view-only denied', async () => {
+test('merge: folds duplicate records into one station (seed records included); view-only denied', async () => {
   const token = await tokenFor('admin@moovpool.com')
   const mk = (city, lat, lng, extra = {}) => api('/api/stations', {
     method: 'POST', token,
@@ -355,12 +356,9 @@ test('merge: folds duplicate records into one station; masters cannot be merged 
   await api(`/api/stations/${dupA.id}/requests`, { method: 'POST', token, body: {} })
   await api(`/api/stations/${dupA.id}/service-events`, { method: 'POST', token, body: { value: 100 } })
 
-  // View-only roles cannot merge; a master cannot be a source.
+  // View-only roles cannot merge.
   const salesToken = await tokenFor('sales@moovpool.com')
   assert.equal((await api(`/api/stations/${target.id}/merge`, { method: 'POST', token: salesToken, body: { sourceIds: [dupA.id] } })).status, 403)
-  const masterAsSource = await api(`/api/stations/${target.id}/merge`, { method: 'POST', token, body: { sourceIds: ['st_05'] } })
-  assert.equal(masterAsSource.status, 400)
-  assert.ok((await api('/api/stations', { token })).data.some((s) => s.id === 'st_05')) // master untouched
 
   const merged = await api(`/api/stations/${target.id}/merge`, { method: 'POST', token, body: { sourceIds: [dupA.id, dupB.id, target.id] } })
   assert.equal(merged.status, 200)

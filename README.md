@@ -48,7 +48,7 @@ first run (creating `server/data/servicemap.db`).
 ### Demo accounts (password `moov1234`)
 | Email | Role | Can do |
 |-------|------|--------|
-| `admin@moovpool.com` | **Network Admin** | everything, incl. users and deleting non-master stations |
+| `admin@moovpool.com` | **Network Admin** | everything, incl. users and removing stations |
 | `dtm@moovpool.com` | **Territory Manager** | same as Network Admin |
 | `dispatch@moovpool.com` | **Dispatch** | view-only: browse/sort the map, coverage, analytics, station list |
 | `sales@moovpool.com` | **Sales** | view-only (same as Dispatch) |
@@ -156,13 +156,12 @@ radius, products, HVAC/EPA 608, insurance, parts capacity). Per station you can:
   Coverage counts every circle, and the list shows all states covered.
 - **Merge** duplicate records for the same company (e.g. one entered per branch): pick the
   survivor → **Merge** → tick the duplicates. Their locations become service areas; contacts,
-  service-log entries and documents move over; the duplicates are removed. Master records
-  are never removed — use the master as the survivor.
+  service-log entries and documents move over; the duplicates are removed.
 - **Export CSV** of all stations (data backup / Excel) and create **database snapshots**.
 
 Editing is **role-gated and enforced on the server**: Dispatch is read-only on the list
-(but can log events); DTM/Admin edit and add. Master (seed) records can be edited but
-never deleted — the API rejects it — so the master map can't be destroyed. Adding a
+DTM/Admin add, edit and remove any station (removal takes its requests, service log and
+document records with it; the daily snapshot can restore it). Adding a
 station immediately appears in Map, Zone Coverage, and Analytics.
 
 ### Bulk import (Excel/CSV) & versioning
@@ -277,7 +276,7 @@ basemap from OpenStreetMap's public tiles to a commercial provider (see `src/lib
 
 ## Reliability & maintenance (the safety net)
 
-- **Tests** — `npm --prefix server test` covers auth, role enforcement, master-record
+- **Tests** — `npm --prefix server test` covers auth, role enforcement, station removal,
   protection, the service log + derived performance, CSV export, and user management. Run
   before any change.
 - **CI** — `.github/workflows/ci.yml` runs tests + build on every push/PR, so a breaking

@@ -39,8 +39,9 @@ change that makes CI red.**
    gating (`src/lib/roles.js`) is convenience only — never rely on it for security.
    Roles: `admin`, `dtm` (same as admin), `dispatch` and `sales` (view-only). Keep both
    permission lists in sync.
-2. **Master station records (`is_master = 1`) can be edited but never deleted.** The
-   delete route rejects them. Don't add a bypass.
+2. **Every station can be removed by admin/dtm** (the original seed records included —
+   `is_master` is informational only now). Removal cascades requests, service log and
+   document records; daily snapshots + per-region Restore are the safety net.
 3. **Performance is derived, not stored as counters.** `computePerfMap()` aggregates
    `dispatch_requests` (requests + outcomes: pending/accepted/not_needed/declined) and
    `service_events` (completed tickets: value, flagged+flag_note, one_trip). Logging a
@@ -52,7 +53,7 @@ change that makes CI red.**
    on the station, `polygon` on an area; `[[lat,lng],…]`, 3+ points). All geography on
    the client goes through `stationPins()/stationStates()/coveringPin()/pinCovers()` in
    `src/lib/geo.js` — never read `s.lat/s.lng` or compare to `radiusMi` directly. `/stations/:id/merge` folds duplicates into one record (moves events,
-   docs, contacts; sources become areas; masters are never sources).
+   docs, contacts; sources become areas).
 5. **Two regions, one database.** `stations.country` / `users.country` are `US` or `CA`.
    `AppContext` exposes `region` + `stations` (already filtered to the active region) and
    `allStations`; pages must use the filtered list. Radii are STORED IN MILES everywhere;
@@ -74,8 +75,8 @@ change that makes CI red.**
 9. **Bulk import** (`importStations.js` + the `/stations/import` route) and **CSV export**
    share one column spec (`FIELD_COLUMNS`/`PRODUCT_COLUMNS`) so the export round-trips as
    the import template — keep them in sync. Every import takes a DB snapshot first
-   (`snapshot.js`) and records to `station_imports`. Match by `id` then company name; never
-   let import delete or flip `is_master`.
+   (`snapshot.js`) and records to `station_imports`. Match by `id` then company name; import
+   never deletes.
 
 ## When you change things
 - Touching the DB schema → also update `rowToStation`/`stationToColumns` in `db.js`,
