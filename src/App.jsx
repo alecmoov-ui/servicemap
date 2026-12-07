@@ -32,11 +32,12 @@ function Shell() {
   return (
     <div className="app">
       <header className="topbar">
-        <div className="brand" onClick={() => navigate('/')}>
-          <span className="brand-mark">◎</span>
+        <div className="brand" onClick={() => navigate('/')} title="Moov Service Network">
+          <img className="brand-logo" src="/moov-logo-white.png" alt="Moov" />
+          <div className="brand-divider" />
           <div>
-            <div className="brand-name">Moov Service Network</div>
-            <div className="brand-sub">US Warranty Dispatch &amp; Analytics</div>
+            <div className="brand-name">Service Network</div>
+            <div className="brand-sub">Warranty dispatch &amp; coverage</div>
           </div>
         </div>
 
