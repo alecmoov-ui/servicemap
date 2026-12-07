@@ -45,6 +45,10 @@ Open the client URL it prints (**http://localhost:5173**) and sign in with a dem
 account below. The backend seeds the 37 stations and the demo users automatically on
 first run (creating `server/data/servicemap.db`).
 
+### Branding
+Drop the logo at `public/moov-logo.png` (shown on the sign-in page; a text wordmark shows
+until it exists) and a `public/favicon.png` for the browser tab.
+
 ### Demo accounts (password `moov1234`)
 | Email | Role | Can do |
 |-------|------|--------|
@@ -54,7 +58,8 @@ first run (creating `server/data/servicemap.db`).
 | `sales@moovpool.com` | **Sales** | view-only (same as Dispatch) |
 
 > Change the seed password by setting `SEED_PASSWORD` before the first run. **Set a
-> strong `JWT_SECRET` in production.**
+> strong `JWT_SECRET` in production.** The sign-in page pre-fills nothing and lists no
+> demo accounts, so the link can be shared as-is.
 
 ### Accounts & passwords
 - Every signed-in user can **change their own password** (header → *Password*; min 8 chars).
